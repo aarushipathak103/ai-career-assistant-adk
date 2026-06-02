@@ -1,0 +1,25 @@
+# Virtual environment
+venv/
+
+# Environment variables (API keys)
+.env
+
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
+.Python
+
+# ADK files
+.adk/
+*.db
+
+# Resume files (personal data)
+resumes/
+
+# VS Code
+.vscode/
+
+# Windows
+Thumbs.db
+desktop.ini
