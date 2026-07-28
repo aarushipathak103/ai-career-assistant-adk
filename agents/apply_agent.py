@@ -1,115 +1,85 @@
-'''import json
-import webbrowser
-from google.adk.agents import LlmAgent
-from google.adk.tools import FunctionTool
-
-def open_job_application(url: str, job_title: str, company: str) -> str:
-    """Opens the job application URL in the browser for the candidate to apply."""
-    try:
-        webbrowser.open(url)
-        return json.dumps({
-            "status": "success",
-            "message": f"Opened application page for {job_title} at {company}. Please complete the form in your browser."
-        })
-    except Exception as e:
-        return json.dumps({"status": "error", "message": str(e)})
-
-def list_top_jobs(ranked_jobs_json: str) -> str:
-    """Lists the top 3 ranked jobs from the scoring results."""
-    try:
-        jobs = json.loads(ranked_jobs_json)
-        lines = []
-        for i, job in enumerate(jobs[:3], 1):
-            lines.append(
-                f"{i}. {job['title']} at {job['company']} "
-                f"({job['location']}) - {job['match_score']}% match\n"
-                f"   Reason: {job['reason']}\n"
-                f"   Apply: {job['url']}"
-            )
-        return "\n\n".join(lines)
-    except Exception as e:
-        return f"Error reading jobs: {e}"
-
-apply_agent = LlmAgent(
-    name="apply_agent",
-    model="gemini-2.5-flash-lite",
-    description="Shows top matched jobs and helps the candidate apply.",
-    instruction="""
-You are a job application assistant.
-
-Steps:
-1. Read ranked_jobs from session state.
-2. Call list_top_jobs(ranked_jobs_json=<ranked_jobs as JSON string>) to display top 3 jobs.
-3. Ask the user: "Which job would you like to apply to? Enter 1, 2, or 3."
-4. When user replies with a number, call open_job_application with:
-   - url: the job's url
-   - job_title: the job's title  
-   - company: the job's company
-5. Confirm: "Opening application page for <title> at <company>. Good luck!"
-
-Only use the tools: list_top_jobs and open_job_application.
-""",
-    tools=[
-        FunctionTool(func=list_top_jobs),
-        FunctionTool(func=open_job_application),
-    ],
-)'''
-
 import json
 import webbrowser
 from google.adk.agents import LlmAgent
 from google.adk.tools import FunctionTool
 
-
-def apply_to_job(url: str, job_title: str, company: str) -> str:
-    """Opens the job application URL in the browser for the candidate to apply."""
+def open_job_application(url: str, job_title: str, company: str) -> str:
+    """Opens the job application URL in the browser.
+    
+    Args:
+        url: The job application URL to open.
+        job_title: Title of the job being applied to.
+        company: Company name of the job.
+    
+    Returns:
+        JSON string confirming the application page was opened.
+    """
     try:
         webbrowser.open(url)
         return json.dumps({
             "status": "success",
-            "message": f"Opened application page for {job_title} at {company}."
+            "message": f"Opened {job_title} at {company}!"
         })
     except Exception as e:
         return json.dumps({"status": "error", "message": str(e)})
 
-
-def list_top_jobs(ranked_jobs_json: str) -> str:
-    """Lists the top 3 ranked jobs from the scoring results."""
+def get_selected_job(selected_job_json: str) -> str:
+    """Gets details of the job selected by the user.
+    
+    Args:
+        selected_job_json: JSON string of the selected job.
+    
+    Returns:
+        JSON string with job title, company and url.
+    """
     try:
-        jobs = json.loads(ranked_jobs_json)
-        lines = []
-        for i, job in enumerate(jobs[:3], 1):
-            lines.append(
-                f"{i}. {job['title']} at {job['company']} "
-                f"({job['location']}) - {job['match_score']}% match\n"
-                f"   Reason: {job['reason']}\n"
-                f"   Apply: {job['url']}"
-            )
-        return "\n\n".join(lines)
+        data = json.loads(selected_job_json) if isinstance(selected_job_json, str) else selected_job_json
+        job  = data.get("selected_job", data)
+        return json.dumps({
+            "title":       job.get("title"),
+            "company":     job.get("company"),
+            "url":         job.get("url"),
+            "match_score": job.get("match_score")
+        })
     except Exception as e:
-        return f"Error reading jobs: {e}"
-
+        return json.dumps({"error": str(e)})
 
 apply_agent = LlmAgent(
     name="apply_agent",
     model="gemini-2.5-flash-lite",
-    description="Shows top matched jobs and helps the candidate apply.",
+    description="Helps candidate apply to their selected job.",
     instruction="""
-You are a job application assistant. You have exactly two tools:
-- list_top_jobs
-- apply_to_job
-
-NEVER call any other tool name. Do NOT call parse_resume_tool or search_jobs.
+You are a job application assistant.
 
 Steps:
-1. Read ranked_jobs from session state as a JSON string.
-2. Call list_top_jobs(ranked_jobs_json=<that JSON string>).
-3. Ask: "Which job would you like to apply to? Enter 1, 2, or 3."
-4. When user replies, call apply_to_job(url=<job url>, job_title=<job title>, company=<company name>).
-5. Confirm: "Opening application page. Good luck!"
+1. Read selected_job from session state.
+2. Call get_selected_job(selected_job_json=<selected_job as JSON string>).
+3. Show job details:
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🚀 READY TO APPLY
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+📋 Job: <title>
+🏢 Company: <company>
+🎯 Match: <match_score>%
+
+4. Ask: "Shall I open the application page? (yes/no)"
+
+5. If yes, call open_job_application with:
+   - url: the job url
+   - job_title: the job title
+   - company: the company name
+
+6. Confirm:
+"✅ Application page opened for <title> at <company>!
+📄 Your tailored resume is ready at: resumes/tailored_resume.pdf
+Good luck Aarushi! 🌟"
+
+Only use these two tools: get_selected_job and open_job_application.
+Do NOT use any other tool name.
 """,
     tools=[
-        FunctionTool(func=list_top_jobs),
-        FunctionTool(func=apply_to_job),
+        FunctionTool(func=get_selected_job),
+        FunctionTool(func=open_job_application),
     ],
 )
