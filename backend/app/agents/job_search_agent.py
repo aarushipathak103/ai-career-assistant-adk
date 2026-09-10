@@ -5,7 +5,7 @@ from google.adk.agents import LlmAgent
 from google.adk.tools import FunctionTool
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from app.jobs import JOB_LISTINGS
+from backend.app.jobs import JOB_LISTINGS
 
 def search_and_rank_jobs(resume_profile_json: str) -> str:
     """

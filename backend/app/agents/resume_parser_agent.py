@@ -5,7 +5,7 @@ from google.adk.agents import LlmAgent
 from google.adk.tools import FunctionTool
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from app.parser import parse_resume
+from backend.app.parser import parse_resume
 
 def parse_resume_tool(pdf_path: str) -> str:
     """Parses a resume PDF and returns JSON with name, email, phone, job_title, years_of_experience, skills."""

@@ -12,14 +12,16 @@ Run with:
 """
 
 from google.adk.agents import SequentialAgent
-from agents.resume_parser_agent import resume_parser_agent
-from agents.job_search_agent    import job_search_agent
-from agents.match_scorer_agent  import match_scorer_agent
+from backend.agents.agent import root_agent
+from backend.agents.resume_parser_agent import resume_parser_agent
+from backend.agents.job_search_agent import job_search_agent
+from backend.agents.job_search_agent import job_search_agent as match_scorer_agent
 
 
 # ── Pipeline ───────────────────────────────────────────────────────────────────
 
-autoapply_pipeline = SequentialAgent(
+if False:  # Superseded by backend.agents.agent; retained only as historical reference.
+    autoapply_pipeline = SequentialAgent(
     name="autoapply_pipeline",
     description=(
         "End-to-end AutoApply AI pipeline: parses a resume PDF, searches for "
@@ -33,4 +35,4 @@ autoapply_pipeline = SequentialAgent(
 )
 
 # ADK expects a variable named `root_agent` as the entry point
-root_agent = autoapply_pipeline
+autoapply_pipeline = root_agent

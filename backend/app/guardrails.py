@@ -1,14 +1,11 @@
-"""
-app/guardrails.py
-Input and output guardrails for RoleRadar pipeline.
-"""
-
 import os
 import re
 import json
 from typing import Tuple
 
-# ── Input Guardrails ───────────────────────────────────────────
+from .pii import find_leaked_pii
+
+# Input Guardrails
 
 def validate_pdf_file(file_path: str) -> Tuple[bool, str]:
     """
@@ -185,6 +182,39 @@ def validate_ranked_jobs(ranked_jobs: list) -> Tuple[bool, str]:
     return True, "Valid ranked jobs"
 
 
+def validate_no_pii_leak(payload) -> Tuple[bool, str]:
+    """
+    Fails if PII patterns are found in fields that shouldn't contain them
+    (e.g. job titles/descriptions, tailored-resume summary/bullets).
+    """
+    leaked = find_leaked_pii(payload)
+    if leaked:
+        return False, f"PII leak detected in output: {leaked}"
+    return True, "No PII leak detected"
+
+
+def validate_rewritten_resume(result: dict) -> Tuple[bool, str]:
+    """
+    Validates the tailored-resume output before it's shown in the UI:
+    required fields are present, and no PII leaked into generated text.
+    """
+    required = ["ats_analysis", "rewritten_resume", "quality_check"]
+    missing = [f for f in required if f not in result]
+    if missing:
+        return False, f"Rewritten resume missing fields: {missing}"
+
+    rewritten = result["rewritten_resume"]
+    checkable = {
+        "tailored_summary": rewritten.get("tailored_summary", ""),
+        "rewritten_bullets": rewritten.get("rewritten_bullets", []),
+    }
+    pii_ok, pii_msg = validate_no_pii_leak(checkable)
+    if not pii_ok:
+        return False, f"❌ {pii_msg}"
+
+    return True, "✅ Rewritten resume passed output guardrails"
+
+
 def validate_resume_profile(profile: dict) -> Tuple[bool, str]:
     """
     Validates the parsed resume profile output.
@@ -265,5 +295,10 @@ def run_output_guardrails(profile: dict, ranked_jobs: list) -> Tuple[bool, str]:
     jobs_ok, jobs_msg = validate_ranked_jobs(ranked_jobs)
     if not jobs_ok:
         return False, f"❌ Jobs error: {jobs_msg}"
+
+    # 3. Ensure no PII leaked into the job listings
+    pii_ok, pii_msg = validate_no_pii_leak(ranked_jobs)
+    if not pii_ok:
+        return False, f"❌ {pii_msg}"
 
     return True, "✅ All output guardrails passed"

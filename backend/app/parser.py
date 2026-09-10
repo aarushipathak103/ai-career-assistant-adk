@@ -92,19 +92,22 @@ def extract_years_of_experience(text: str) -> int:
         year_list = sorted(int(y) for y in years_found)
         return year_list[-1] - year_list[0]
     return 0
-def parse_resume(pdf_path: str) -> dict:
+def parse_resume(pdf_path: str, user_id: str = "default") -> dict:
     # Run input guardrails
-    from app.guardrails import validate_pdf_file, check_prompt_injection, validate_resume_content, sanitize_text
-    
-    # Validate PDF
-    is_valid, msg = validate_pdf_file(pdf_path)
+    from .guardrails import run_input_guardrails, validate_resume_content, sanitize_text
+    from .nemo_guardrails import guard_user_text
+
+    # Rate limit + validate PDF
+    is_valid, msg = run_input_guardrails(pdf_path, user_id)
     if not is_valid:
         return {"error": msg}
     
     text = extract_text_from_pdf(pdf_path)
+    email = extract_email(text)
+    phone = extract_phone(text)
     
-    # Check prompt injection
-    is_safe, safety_msg = check_prompt_injection(text)
+    # Check injection and redact PII before any text is exposed to an LLM.
+    is_safe, safety_msg, safe_text = guard_user_text(text)
     if not is_safe:
         return {"error": f"Security check failed: {safety_msg}"}
     
@@ -114,24 +117,12 @@ def parse_resume(pdf_path: str) -> dict:
         return {"error": resume_msg}
     
     # Sanitize text before processing
-    text = sanitize_text(text)
+    text = sanitize_text(safe_text)
     
     return {
         "name":                extract_name(text),
-        "email":               extract_email(text),
-        "phone":               extract_phone(text),
-        "job_title":           extract_job_title(text),
-        "years_of_experience": extract_years_of_experience(text),
-        "skills":              extract_skills(text),
-        "raw_text":            text[:2000],
-    }
-
-
-    text = extract_text_from_pdf(pdf_path)
-    return {
-        "name":                extract_name(text),
-        "email":               extract_email(text),
-        "phone":               extract_phone(text),
+        "email":               email,
+        "phone":               phone,
         "job_title":           extract_job_title(text),
         "years_of_experience": extract_years_of_experience(text),
         "skills":              extract_skills(text),

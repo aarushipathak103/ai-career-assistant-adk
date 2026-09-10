@@ -5,12 +5,12 @@ from google.adk.tools import FunctionTool
 
 def open_job_application(url: str, job_title: str, company: str) -> str:
     """Opens the job application URL in the browser.
-    
+
     Args:
         url: The job application URL to open.
         job_title: Title of the job being applied to.
         company: Company name of the job.
-    
+
     Returns:
         JSON string confirming the application page was opened.
     """
@@ -23,14 +23,15 @@ def open_job_application(url: str, job_title: str, company: str) -> str:
     except Exception as e:
         return json.dumps({"status": "error", "message": str(e)})
 
+
 def get_selected_job(selected_job_json: str) -> str:
     """Gets details of the job selected by the user.
-    
+
     Args:
-        selected_job_json: JSON string of the selected job.
-    
+        selected_job_json: JSON string of the selected job from session state.
+
     Returns:
-        JSON string with job title, company and url.
+        JSON string with job title, company, url and match score.
     """
     try:
         data = json.loads(selected_job_json) if isinstance(selected_job_json, str) else selected_job_json
@@ -43,6 +44,7 @@ def get_selected_job(selected_job_json: str) -> str:
         })
     except Exception as e:
         return json.dumps({"error": str(e)})
+
 
 apply_agent = LlmAgent(
     name="apply_agent",
@@ -75,8 +77,12 @@ Steps:
 📄 Your tailored resume is ready at: resumes/tailored_resume.pdf
 Good luck Aarushi! 🌟"
 
-Only use these two tools: get_selected_job and open_job_application.
-Do NOT use any other tool name.
+IMPORTANT:
+Only use these exact tool names:
+- get_selected_job
+- open_job_application
+
+Never use any other tool name.
 """,
     tools=[
         FunctionTool(func=get_selected_job),

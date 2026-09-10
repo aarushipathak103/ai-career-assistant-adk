@@ -71,6 +71,28 @@ git clone https://github.com/aarushipathak103/ai-career-assistant-adk.git
 cd ai-career-assistant-adk
 ```
 
+### Streamlit UI and privacy rails
+
+Run the local UI from the project root:
+
+```bash
+streamlit run frontend/streamlit_app.py
+```
+
+The interface masks email and phone values by default. Before resume text is
+sent to an agent, the app blocks known prompt-injection patterns and redacts
+email addresses, phone numbers, Aadhaar numbers, PAN values, and card-like
+numbers.
+
+To enable the optional NeMo Guardrails runtime, install the extra dependency
+and point it to the included configuration:
+
+```powershell
+venv\Scripts\python.exe -m pip install -r requirements-extra.txt
+$env:NEMO_GUARDRAILS_CONFIG = "$PWD\backend\config\nemo_guardrails"
+streamlit run frontend/streamlit_app.py
+```
+
 ### 2. Create virtual environment
 ```bash
 python -m venv venv

@@ -17,8 +17,9 @@ from google.adk.runners import Runner
 from google.adk.sessions import InMemorySessionService
 from google.genai import types as genai_types
 
-from app.parser import parse_resume
-from app.matcher import match_jobs          # keep old rule-based matcher
+from backend.app.parser import parse_resume
+from backend.app.matcher import match_jobs          # keep old rule-based matcher
+from backend.app.guardrails import run_output_guardrails
 from pipeline import autoapply_pipeline    # ADK pipeline
 
 
@@ -64,7 +65,15 @@ async def recommend_jobs(file: UploadFile = File(...)):
     """
     file_path = save_upload(file)
     parsed_data = parse_resume(file_path)
+    if "error" in parsed_data:
+        return {"error": parsed_data["error"]}
+
     recommendations = match_jobs(parsed_data["skills"])
+
+    output_ok, output_msg = run_output_guardrails(parsed_data, recommendations)
+    if not output_ok:
+        return {"error": f"Results failed a safety check: {output_msg}"}
+
     return {
         "user_skills": parsed_data["skills"],
         "recommended_jobs": recommendations,
@@ -85,7 +94,7 @@ async def run_pipeline(file: UploadFile = File(...)):
 
     # Create a new ADK session for this request
     session_id = str(uuid.uuid4())
-    session = session_service.create_session(
+    session = await session_service.create_session(
         app_name=APP_NAME,
         user_id="user",
         session_id=session_id,
@@ -118,7 +127,7 @@ async def run_pipeline(file: UploadFile = File(...)):
                     final_response += part.text
 
     # Retrieve ranked_jobs written to session state by match_scorer_agent
-    updated_session = session_service.get_session(
+    updated_session = await session_service.get_session(
         app_name=APP_NAME,
         user_id="user",
         session_id=session_id,
@@ -135,7 +144,7 @@ async def run_pipeline(file: UploadFile = File(...)):
 @app.get("/results/{session_id}")
 async def get_results(session_id: str):
     """Fetch ranked_jobs from a completed pipeline session."""
-    session = session_service.get_session(
+    session = await session_service.get_session(
         app_name=APP_NAME,
         user_id="user",
         session_id=session_id,
